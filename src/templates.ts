@@ -1,4 +1,5 @@
 import { readFile, readdir } from "node:fs/promises"
+import { homedir } from "node:os"
 import { join } from "node:path"
 import { parse as parseYaml } from "yaml"
 
@@ -183,8 +184,7 @@ export function parseTemplate(
   }
 }
 
-/** Read every .md template under one directory (non-recursive). */
-async function readTemplateDir(directory: string): Promise<ParseResult[]> {
+/** Read every .md template under one directory (non-recursive). */async function readTemplateDir(directory: string): Promise<ParseResult[]> {
   let entries: string[]
   try {
     entries = await readdir(directory)
@@ -225,4 +225,18 @@ export async function listTemplates(
     }
   }
   return { templates: [...byId.values()], invalid }
+}
+
+/** Standard template directories: global first, project overrides. */
+export function templateDirectories(projectDirectory?: string): string[] {
+  const dirs: string[] = []
+  try {
+    dirs.push(join(homedir(), ".config", "opencode", "templates"))
+  } catch {
+    // homedir() should not throw; stay safe in odd environments.
+  }
+  if (projectDirectory) {
+    dirs.push(join(projectDirectory, ".opencode", "templates"))
+  }
+  return dirs
 }

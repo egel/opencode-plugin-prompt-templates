@@ -1,0 +1,123 @@
+import { describe, expect, test } from "vitest"
+import { mkdtemp, writeFile, mkdir, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { runFlow, type FlowUi } from "./flow"
+
+const REVIEW_MD = `---
+name: Code review
+description: Review code for bugs
+fields:
+  - id: focus
+    type: select
+    default: bugs
+    options:
+      - { title: Bugs, value: bugs }
+      - { title: Security, value: security }
+  - id: path
+    type: text
+    placeholder: src/…
+---
+
+Review {{ path | default:"the current changes" }} with focus on {{ focus }}.
+`
+
+const BROKEN_MD = `---
+name: Broken
+fields:
+  - id: focus
+    type: slider
+---
+body
+`
+
+async function withProject(
+  files: Record<string, string>,
+  fn: (dir: string) => Promise<void>,
+) {
+  const root = await mkdtemp(join(tmpdir(), "tpl-test-"))
+  const templates = join(root, ".opencode", "templates")
+  await mkdir(templates, { recursive: true })
+  for (const [name, content] of Object.entries(files)) {
+    await writeFile(join(templates, name), content)
+  }
+  try {
+    await fn(root)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}
+
+function fakeUi(answers: {
+  select?: (title: string) => string | undefined
+  prompt?: (title: string) => string | undefined
+}): { ui: FlowUi; events: string[] } {
+  const events: string[] = []
+  return {
+    events,
+    ui: {
+      select: ({ title, options }) => {
+        events.push(`select:${title}`)
+        const answer = answers.select?.(title)
+        return Promise.resolve(answer)
+      },
+      prompt: ({ title }) => {
+        events.push(`prompt:${title}`)
+        return Promise.resolve(answers.prompt?.(title))
+      },
+      error: (message) => {
+        events.push(`error:${message.split("\n")[0]}`)
+        return Promise.resolve()
+      },
+      done: (message) => {
+        events.push(`done:${message}`)
+        return Promise.resolve()
+      },
+    },
+  }
+}
+
+describe("runFlow", () => {
+  test("picks a template, fills defaults, renders the prompt", async () => {
+    await withProject({ "review.md": REVIEW_MD }, async (dir) => {
+      const { ui } = fakeUi({
+        select: (title) => (title === "Pick a template" ? "review" : "bugs"),
+        prompt: () => "src/auth.ts",
+      })
+      const result = await runFlow(ui, dir)
+      expect(result?.template.name).toBe("Code review")
+      expect(result?.prompt).toBe("Review src/auth.ts with focus on bugs.\n")
+    })
+  })
+
+  test("shows an error for invalid template files", async () => {
+    await withProject({ "broken.md": BROKEN_MD }, async (dir) => {
+      const { ui, events } = fakeUi({})
+      const result = await runFlow(ui, dir)
+      expect(result).toBeUndefined()
+      expect(events.some((e) => e.startsWith("error:"))).toBe(true)
+    })
+  })
+
+  test("esc at the picker cancels", async () => {
+    await withProject({ "review.md": REVIEW_MD }, async (dir) => {
+      const { ui, events } = fakeUi({ select: () => undefined })
+      const result = await runFlow(ui, dir)
+      expect(result).toBeUndefined()
+      expect(events).toEqual(["select:Pick a template"])
+    })
+  })
+
+  test("esc mid-form cancels the whole flow", async () => {
+    await withProject({ "review.md": REVIEW_MD }, async (dir) => {
+      const { ui, events } = fakeUi({
+        select: (title) => (title === "Pick a template" ? "review" : undefined),
+        prompt: () => undefined,
+      })
+      const result = await runFlow(ui, dir)
+      expect(result).toBeUndefined()
+      // picker → focus select (esc) → flow stops
+      expect(events).toEqual(["select:Pick a template", "select:focus"])
+    })
+  })
+})
