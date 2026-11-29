@@ -104,7 +104,8 @@ npm run typecheck
 - [ ] A broken template shows its validation errors; the picker still works
 - [ ] `agent:`/`model:` frontmatter switches are applied (or warned about)
 
-## Status
+## Known limitations
 
-Milestones M1–M5 complete. See [`PLAN.md`](./PLAN.md) for the original plan and
-known future polish items (custom JSX multi-field form dialog, multiline textarea).
+- `textarea` fields use the single-line prompt dialog (multiline editor planned)
+- Checkbox groups toggle through a list with a `✔ Done` entry (inline multi-select planned)
+- Submitting requires an open session; run `/template` from inside one

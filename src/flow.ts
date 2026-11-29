@@ -97,7 +97,7 @@ export async function fillForm(
   const values: FieldValues = {}
 
   for (const field of template.fields) {
-    if (!supportedFieldTypes.has(field.type)) continue // checkbox groups: M4
+    if (!supportedFieldTypes.has(field.type)) continue // not supported in this flow
 
     if (field.type === "select" || field.type === "radio") {
       const selected = await ui.select({
@@ -130,8 +130,8 @@ export async function fillForm(
 
     if (field.type === "checkboxes") {
       // Multi-select via toggle: selecting an option toggles it, selecting
-      // the "Done" entry finishes the field. (Custom JSX multi-select is a
-      // later polish item.)
+      // the "Done" entry finishes the field. A custom JSX multi-select may
+      // replace this UX later; native dialogs keep it simple today.
       const selectedOptions = new Set(
         (field.options ?? []).filter((option) => option.default).map((option) => option.value),
       )
