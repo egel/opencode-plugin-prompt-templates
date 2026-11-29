@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1117"/>
+      <stop offset="1" stop-color="#161b2e"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#a78bfa" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#a78bfa" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="300" fill="url(#bg)"/>
+  <circle cx="950" cy="150" r="260" fill="url(#glow)"/>
+  <g stroke="#21262d" stroke-width="1">
+    <path d="M0 75 H1200 M0 150 H1200 M0 225 H1200 M300 0 V300 M600 0 V300 M900 0 V300"/>
+  </g>
+
+  <!-- left: command -->
+  <g>
+    <rect x="48" y="118" width="150" height="44" rx="10" fill="#161b22" stroke="#30363d"/>
+    <text x="70" y="146" font-size="19" fill="#e6edf3" font-family="ui-monospace, 'SF Mono', Menlo, monospace">/<tspan fill="#22d3ee">template</tspan></text>
+    <rect x="58" y="150" width="10" height="2" fill="#22d3ee" opacity="0.9"/>
+  </g>
+
+  <!-- flow arrows -->
+  <g fill="none" stroke="#30363d" stroke-width="2">
+    <path d="M206 140 H246"/><path d="M400 140 H440"/><path d="M640 140 H680"/>
+  </g>
+  <g fill="#30363d">
+    <path d="M246 134 l12 6 -12 6 z"/><path d="M440 134 l12 6 -12 6 z"/><path d="M680 134 l12 6 -12 6 z"/>
+  </g>
+
+  <!-- middle: form card -->
+  <g>
+    <rect x="254" y="62" width="140" height="156" rx="12" fill="#161b22" stroke="#30363d"/>
+    <text x="272" y="90" font-size="12" fill="#8b949e">focus</text>
+    <rect x="270" y="100" width="106" height="24" rx="6" fill="#0d1117" stroke="#3b82f6"/>
+    <text x="280" y="117" font-size="12" fill="#e6edf3" font-family="ui-monospace, Menlo, monospace">▾ bugs</text>
+    <text x="272" y="146" font-size="12" fill="#8b949e">also</text>
+    <g font-family="ui-monospace, Menlo, monospace" font-size="12" fill="#e6edf3">
+      <rect x="272" y="156" width="11" height="11" rx="3" fill="#3b82f6"/>
+      <path d="M274 161 l3 3 5 -6" stroke="#fff" stroke-width="1.6" fill="none"/>
+      <text x="290" y="166">tests</text>
+      <rect x="272" y="174" width="11" height="11" rx="3" fill="#3b82f6"/>
+      <path d="M274 179 l3 3 5 -6" stroke="#fff" stroke-width="1.6" fill="none"/>
+      <text x="290" y="184">types</text>
+      <rect x="272" y="192" width="11" height="11" rx="3" fill="none" stroke="#4b5563"/>
+      <text x="290" y="202">naming</text>
+    </g>
+  </g>
+
+  <!-- right: preview / prompt card -->
+  <g>
+    <rect x="700" y="62" width="380" height="156" rx="12" fill="#161b22" stroke="#7c3aed" stroke-opacity="0.6"/>
+    <circle cx="722" cy="86" r="5" fill="#ef4444"/><circle cx="740" cy="86" r="5" fill="#f59e0b"/><circle cx="758" cy="86" r="5" fill="#22c55e"/>
+    <text x="778" y="90" font-size="11" fill="#8b949e" font-family="ui-monospace, Menlo, monospace">preview</text>
+    <text x="722" y="122" font-size="13" fill="#e6edf3" font-family="ui-monospace, Menlo, monospace">Review <tspan fill="#22d3ee">src/render.ts</tspan> with focus on</text>
+    <text x="722" y="144" font-size="13" fill="#e6edf3" font-family="ui-monospace, Menlo, monospace"><tspan fill="#a78bfa">bugs</tspan>. Also verify: <tspan fill="#22d3ee">tests, types</tspan>.</text>
+    <text x="722" y="166" font-size="13" fill="#e6edf3" font-family="ui-monospace, Menlo, monospace">&gt; watch the retry loop</text>
+    <rect x="716" y="182" width="66" height="24" rx="6" fill="#22c55e" fill-opacity="0.15" stroke="#22c55e" stroke-opacity="0.5"/>
+    <text x="726" y="198" font-size="12" fill="#4ade80">send</text>
+    <rect x="792" y="182" width="140" height="24" rx="6" fill="#0d1117" stroke="#30363d"/>
+    <text x="802" y="198" font-size="12" fill="#8b949e">edit answers again</text>
+  </g>
+
+  <!-- headline -->
+  <text x="60" y="258" font-size="26" font-weight="700" fill="#e6edf3">Pick a template. Fill a form. Send a <tspan fill="url(#accent)">perfect prompt</tspan>.</text>
+</svg>
