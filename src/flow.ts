@@ -201,7 +201,7 @@ export async function runFlow(
     const action = await ui.select({
       title: "Preview — what next?",
       options: [
-        { title: "Send this prompt", value: "submit", description: prompt },
+        { title: "Insert into prompt", value: "submit", description: prompt },
         { title: "Edit answers again", value: "edit" },
         { title: "Cancel", value: "cancel" },
       ],

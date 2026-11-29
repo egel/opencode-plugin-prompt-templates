@@ -10,6 +10,101 @@ function parseModelRef(model: string) {
   return { providerID, id: modelID, variant: variant || undefined }
 }
 
+/**
+ * Types `text` into the currently focused prompt editor without submitting it,
+ * so the user can review and send it themselves. Appends after any draft text
+ * already in the editor. Returns false when no prompt editor has focus.
+ */
+function insertIntoPromptEditor(
+  context: Parameters<Parameters<typeof Plugin.define>[0]["setup"]>[0],
+  text: string,
+): boolean {
+  const editor = context.renderer.currentFocusedEditor
+  if (!editor) return false
+  const existing = editor.plainText ?? ""
+  const separator = existing.length === 0 ? "" : existing.endsWith("\n") ? "\n" : "\n\n"
+  editor.setText(existing + separator + text)
+  editor.gotoBufferEnd()
+  context.renderer.requestRender()
+  return true
+}
+
+/** One full pick → fill → preview → insert run. Throws on unexpected errors. */
+async function sendTemplatePrompt(
+  context: Parameters<Parameters<typeof Plugin.define>[0]["setup"]>[0],
+  ui: FlowUi,
+  recents: { ids: string[] },
+  previous: { templateId: string; values: FieldValues } | undefined,
+  setLast: (value: { templateId: string; values: FieldValues }) => Promise<void>,
+  addRecent: (id: string) => Promise<void>,
+) {
+  // Esc (undefined) at any step resolves the flow silently.
+  const result = await runFlow(
+    ui,
+    context.location?.directory,
+    previous
+      ? {
+          templateId: previous.templateId,
+          values: previous.values,
+          recentIds: recents.ids,
+        }
+      : recents.ids.length > 0
+        ? { templateId: "", values: {}, recentIds: recents.ids }
+        : undefined,
+  )
+  if (!result) return
+
+  // Optional frontmatter switches, best-effort; failures warn but never
+  // block the prompt. Only meaningful inside a session.
+  const route = context.ui.router.current()
+  if (route.type === "session") {
+    const { sessionID } = route
+    if (result.template.agent) {
+      try {
+        await context.client.session.switchAgent({
+          sessionID,
+          agent: result.template.agent,
+        })
+      } catch (error) {
+        await ui.done(
+          `Agent "${result.template.agent}" unavailable: ${(error as Error).message}`,
+        )
+      }
+    }
+    if (result.template.model) {
+      const model = parseModelRef(result.template.model)
+      if (model) {
+        try {
+          await context.client.session.switchModel({ sessionID, model })
+        } catch (error) {
+          await ui.done(
+            `Model "${result.template.model}" unavailable: ${(error as Error).message}`,
+          )
+        }
+      } else {
+        await ui.done(`Invalid model ref "${result.template.model}"`)
+      }
+    }
+  }
+
+  // Paste into the prompt editor for review instead of sending right away.
+  const inserted = insertIntoPromptEditor(context, result.prompt)
+  if (!inserted) {
+    await ui.error(
+      "Could not reach the prompt editor. Open a session, then run /template again.",
+    )
+    return
+  }
+  await ui.done(
+    `Inserted: ${result.template.name} — review it in the prompt and press Enter to send.`,
+  )
+
+  // Track recents and last answers once the text is in the editor.
+  const templateId = result.template.id
+  await setLast({ templateId, values: result.values })
+  await addRecent(templateId)
+}
+
 export default Plugin.define({
   id: "egel.action-template.tui",
   setup(context) {
@@ -68,82 +163,30 @@ export default Plugin.define({
               },
             }
 
-            // Esc (undefined) at any step resolves the flow silently.
-            const previous = last.templateId ? last : undefined
-            const result = await runFlow(
-              ui,
-              context.location?.directory,
-              previous
-                ? {
-                    templateId: previous.templateId,
-                    values: previous.values,
-                    recentIds: recents.ids,
-                  }
-                : recents.ids.length > 0
-                  ? { templateId: "", values: {}, recentIds: recents.ids }
-                  : undefined,
-            )
-            if (!result) return
-
-            const route = context.ui.router.current()
-            if (route.type !== "session") {
-              await ui.error(
-                "Open a session first, then run /template to send the prompt into it.",
-              )
-              return
-            }
-            const { sessionID } = route
-
-            // Optional frontmatter switches, best-effort; failures warn but
-            // never block the prompt.
-            if (result.template.agent) {
-              try {
-                await context.client.session.switchAgent({
-                  sessionID,
-                  agent: result.template.agent,
-                })
-              } catch (error) {
-                await ui.done(
-                  `Agent "${result.template.agent}" unavailable: ${(error as Error).message}`,
-                )
-              }
-            }
-            if (result.template.model) {
-              const model = parseModelRef(result.template.model)
-              if (model) {
-                try {
-                  await context.client.session.switchModel({ sessionID, model })
-                } catch (error) {
-                  await ui.done(
-                    `Model "${result.template.model}" unavailable: ${(error as Error).message}`,
-                  )
-                }
-              } else {
-                await ui.done(`Invalid model ref "${result.template.model}"`)
-              }
-            }
-
             try {
-              await context.client.session.prompt({
-                sessionID,
-                text: result.prompt,
-              })
-              await ui.done(`Prompt sent: ${result.template.name}`)
-
-              // Track recents and last answers only after a successful send.
-              const templateId = result.template.id
-              await updateLast((draft) => {
-                draft.templateId = templateId
-                draft.values = result.values
-              })
-              await updateRecents((draft) => {
-                draft.ids = [
-                  templateId,
-                  ...draft.ids.filter((id) => id !== templateId),
-                ].slice(0, 5)
-              })
+              await sendTemplatePrompt(
+                context,
+                ui,
+                recents,
+                last.templateId ? last : undefined,
+                async (value) => {
+                  await updateLast((draft) => {
+                    draft.templateId = value.templateId
+                    draft.values = value.values
+                  })
+                },
+                async (id) => {
+                  await updateRecents((draft) => {
+                    draft.ids = [id, ...draft.ids.filter((x) => x !== id)].slice(0, 5)
+                  })
+                },
+              )
             } catch (error) {
-              await ui.error(`Failed to send prompt: ${(error as Error).message}`)
+              // Never fail silently: show and log everything.
+              const message =
+                error instanceof Error ? error.stack ?? error.message : String(error)
+              console.error("[action-template] command failed:", message)
+              await ui.error(`Template flow failed:\n${message}`)
             }
           },
         },
