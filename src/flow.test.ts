@@ -193,6 +193,53 @@ describe("checkbox fields", () => {
   })
 })
 
+describe("repeat last", () => {
+  const PLAN_MD = `---
+name: Plan feature
+fields:
+  - id: name
+    type: text
+---
+
+Plan the feature {{ name }}.
+`
+
+  test("repeat option reuses previous answers and skips the form", async () => {
+    await withProject({ "plan.md": PLAN_MD }, async (dir) => {
+      let promptCalls = 0
+      const { ui } = fakeUi({
+        select: (title) =>
+          title === "Pick a template"
+            ? "__action-template.repeat__"
+            : title === "Preview — what next?"
+              ? "submit"
+              : undefined,
+        prompt: () => (promptCalls++, "auth"),
+      })
+      const result = await runFlow(
+        ui,
+        dir,
+        { templateId: "plan", values: { name: "auth" }, recentIds: ["plan"] },
+      )
+      expect(promptCalls).toBe(0)
+      expect(result?.prompt).toBe("Plan the feature auth.\n")
+    })
+  })
+
+  test("repeat option only appears for a matching template", async () => {
+    await withProject({ "plan.md": PLAN_MD }, async (dir) => {
+      const { ui, events } = fakeUi({
+        select: (title) => (title === "Pick a template" ? "plan" : "submit"),
+        prompt: () => "x",
+      })
+      // No repeat data at all: normal picker, no repeat entry, form still runs.
+      const result = await runFlow(ui, dir)
+      expect(result?.prompt).toBe("Plan the feature x.\n")
+      expect(events.some((e) => e.includes("Repeat"))).toBe(false)
+    })
+  })
+})
+
   test("esc at the picker cancels", async () => {    await withProject({ "review.md": REVIEW_MD }, async (dir) => {
       const { ui, events } = fakeUi({ select: () => undefined })
       const result = await runFlow(ui, dir)

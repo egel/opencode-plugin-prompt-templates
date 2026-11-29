@@ -1,19 +1,16 @@
 # opencode-action-template-plugin
 
 An OpenCode plugin that lets you pick a prompt **template**, fill in a small **form**
-(selects, inputs, textareas, radios, checkboxes) and submit a well-prepared prompt.
+(selects, radio buttons, checkboxes, text fields), preview the result, and send a
+well-prepared prompt into your current session.
 
-- Plan: [`PLAN.md`](./PLAN.md)
-- Templates live in `.opencode/templates/*.md` (project) or `~/.config/opencode/templates/` (global).
+```
+/template   →  pick template  →  fill form  →  preview  →  send
+```
 
-## Status — M1 skeleton
+## Install (local development)
 
-The plugin loads and registers a `/template` slash/palette command that currently shows a
-toast. See PLAN.md milestones for what's next.
-
-## Loading locally (test project)
-
-In the test project's `opencode.json(c)`:
+In the project where you want to use it, add to `opencode.json(c)`:
 
 ```jsonc
 {
@@ -21,3 +18,93 @@ In the test project's `opencode.json(c)`:
   "plugins": [{ "package": "../opencode-action-template-plugin" }]
 }
 ```
+
+Then restart OpenCode (or run `/reload`). You should see a "Plugin loaded" toast.
+
+## Writing templates
+
+Templates are Markdown files with YAML frontmatter, discovered in:
+
+- `.opencode/templates/*.md` — project (takes precedence)
+- `~/.config/opencode/templates/*.md` — global
+
+The frontmatter defines the **form**; the body is the **prompt template** with
+`{{ fieldId }}` placeholders. Copy `examples/*.md` to get started.
+
+```md
+---
+name: Code review
+description: Review code for bugs and quality issues
+preview: true          # show a send/edit/cancel preview (default true)
+# agent: plan          # optional agent switch before sending
+# model: anthropic/claude-sonnet-5-5   # optional model override
+fields:
+  - id: focus
+    type: select       # select | text | textarea | radio | checkbox | checkboxes
+    label: Review focus
+    default: bugs
+    options:
+      - { title: Bugs, value: bugs }
+      - { title: Security, value: security }
+  - id: also
+    type: checkboxes
+    options:
+      - { title: Tests, value: tests, default: true }
+  - id: notes
+    type: textarea
+    label: Extra notes
+---
+
+Review {{ path | default:"the current changes" }} with focus on {{ focus }}.
+Also verify: {{ also | join:", " }}.
+> {{ notes }}
+```
+
+### Field types
+
+| Type | UI | Prompt value |
+| --- | --- | --- |
+| `select` | single-choice list | chosen option `value` |
+| `radio` | single-choice list | chosen option `value` |
+| `checkboxes` | toggle list with a `✔ Done` entry | array, joined by the `join` filter |
+| `checkbox` | Yes/No list | `yes` or empty |
+| `text` | single-line input | typed text |
+| `textarea` | single-line input (multiline dialog planned) | typed text |
+
+### Placeholder filters
+
+- `{{ path | default:"the current changes" }}` — fallback when empty
+- `{{ also | join:", " }}` — join checkbox groups
+- Lines whose placeholders all resolve empty (e.g. `> {{ notes }}`) are dropped
+
+## Features
+
+- **Project/global precedence**: same file id → project wins
+- **Recents**: the last 5 used templates get a "Recent" category; the most recent
+  offers a **Repeat** entry that reuses your previous answers
+- **Preview loop**: send, edit answers again, or cancel — nothing is sent on Esc
+- **Readable errors**: invalid template files are reported with their validation
+  errors instead of breaking the picker
+
+## Development
+
+```sh
+npm test        # vitest
+npm run typecheck
+```
+
+## QA checklist (manual)
+
+- [ ] `/template` appears in slash and palette lists
+- [ ] Picker shows Project/Global categories and filters while typing
+- [ ] Form pre-fills defaults; Esc at any step cancels without sending
+- [ ] Checkbox toggles round-trip into the rendered prompt
+- [ ] Preview "Edit answers again" reopens the form; "Send" submits into the session
+- [ ] Repeat entry reuses last answers; recents category updates after send
+- [ ] A broken template shows its validation errors; the picker still works
+- [ ] `agent:`/`model:` frontmatter switches are applied (or warned about)
+
+## Status
+
+Milestones M1–M5 complete. See [`PLAN.md`](./PLAN.md) for the original plan and
+known future polish items (custom JSX multi-field form dialog, multiline textarea).

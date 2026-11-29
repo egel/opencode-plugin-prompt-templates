@@ -38,6 +38,7 @@ function isGlobalTemplate(template: Template, globalDirs: string[]): boolean {
 export async function pickTemplate(
   ui: FlowUi,
   projectDirectory?: string,
+  repeat?: { templateId: string; values: FieldValues; recentIds?: string[] },
 ): Promise<Template | undefined> {
   const dirs = templateDirectories(projectDirectory)
   const { templates, invalid } = await listTemplates(dirs)
@@ -55,16 +56,37 @@ export async function pickTemplate(
     return
   }
 
+  const repeatTemplate = repeat
+    ? templates.find((template) => template.id === repeat.templateId)
+    : undefined
+
   const selected = await ui.select({
     title: "Pick a template",
-    options: templates.map((template) => ({
-      title: template.name,
-      value: template.id,
-      description: template.description,
-      category: isGlobalTemplate(template, dirs) ? "Global" : "Project",
-    })),
+    options: [
+      ...(repeatTemplate
+        ? [
+            {
+              title: `Repeat: ${repeatTemplate.name}`,
+              value: "__action-template.repeat__",
+              description: "Reuse your answers from last time",
+              category: "Recent",
+            },
+          ]
+        : []),
+      ...templates.map((template) => ({
+        title: template.name,
+        value: template.id,
+        description: template.description,
+        category: repeat?.recentIds?.includes(template.id)
+          ? "Recent"
+          : isGlobalTemplate(template, dirs)
+            ? "Global"
+            : "Project",
+      })),
+    ],
   })
   if (selected === undefined) return
+  if (selected === "__action-template.repeat__" && repeatTemplate) return repeatTemplate
   return templates.find((template) => template.id === selected)
 }
 
@@ -152,21 +174,25 @@ export async function fillForm(
 
 /**
  * Run the whole flow: pick template → fill form → preview loop.
+ * `repeat` offers a "Repeat last" shortcut that reuses previous answers.
  * Returns the final prompt text, or undefined when the user cancelled.
  * The caller is responsible for submitting.
  */
 export async function runFlow(
   ui: FlowUi,
   projectDirectory?: string,
+  repeat?: { templateId: string; values: FieldValues; recentIds?: string[] },
 ): Promise<{ template: Template; prompt: string; values: FieldValues } | undefined> {
-  const template = await pickTemplate(ui, projectDirectory)
+  const template = await pickTemplate(ui, projectDirectory, repeat)
   if (!template) return
+  let reuse = repeat && repeat.templateId === template.id ? repeat.values : undefined
 
   let values: FieldValues = {}
   for (;;) {
-    const next = await fillForm(ui, template)
+    const next = reuse ?? (await fillForm(ui, template))
     if (!next) return undefined // Esc during form = cancel
     values = next
+    reuse &&= undefined // only reuse on the first pass; edits refill the form
 
     const prompt = render(template, values)
 
