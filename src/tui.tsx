@@ -52,13 +52,23 @@ export default Plugin.define({
             const result = await runFlow(ui, context.location?.directory)
             if (!result) return
 
-            // M4 will offer preview + submit into the session. Until then,
-            // show the composed prompt so the flow can be verified end-to-end.
-            await ui.done("Prompt ready:")
-            await context.ui.dialog.alert({
-              title: `Rendered: ${result.template.name}`,
-              message: result.prompt,
-            })
+            // Submit into the currently open session; requires being in one.
+            const route = context.ui.router.current()
+            if (route.type !== "session") {
+              await ui.error(
+                "Open a session first, then run /template to send the prompt into it.",
+              )
+              return
+            }
+            try {
+              await context.client.session.prompt({
+                sessionID: route.sessionID,
+                text: result.prompt,
+              })
+              await ui.done(`Prompt sent: ${result.template.name}`)
+            } catch (error) {
+              await ui.error(`Failed to send prompt: ${(error as Error).message}`)
+            }
           },
         },
       ],

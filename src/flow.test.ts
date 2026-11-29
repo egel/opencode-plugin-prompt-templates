@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest"
 import { mkdtemp, writeFile, mkdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { runFlow, type FlowUi } from "./flow"
+import { runFlow, DONE, type FlowUi } from "./flow"
 
 const REVIEW_MD = `---
 name: Code review
@@ -81,12 +81,67 @@ describe("runFlow", () => {
   test("picks a template, fills defaults, renders the prompt", async () => {
     await withProject({ "review.md": REVIEW_MD }, async (dir) => {
       const { ui } = fakeUi({
-        select: (title) => (title === "Pick a template" ? "review" : "bugs"),
+        select: (title) =>
+          title === "Pick a template"
+            ? "review"
+            : title === "Preview — what next?"
+              ? "submit"
+              : "bugs", // form select: focus
         prompt: () => "src/auth.ts",
       })
       const result = await runFlow(ui, dir)
       expect(result?.template.name).toBe("Code review")
       expect(result?.prompt).toBe("Review src/auth.ts with focus on bugs.\n")
+    })
+  })
+
+  test("preview: edit answers re-runs the form, then submit", async () => {
+    await withProject({ "review.md": REVIEW_MD }, async (dir) => {
+      let promptCalls = 0
+      let previewCalls = 0
+      const { ui } = fakeUi({
+        select: (title) => {
+          if (title === "Pick a template") return "review"
+          if (title === "Preview — what next?") {
+            return previewCalls++ === 0 ? "edit" : "submit"
+          }
+          return "security" // focus select
+        },
+        prompt: () => (promptCalls++ === 0 ? "first.ts" : "second.ts"),
+      })
+      const result = await runFlow(ui, dir)
+      expect(result?.prompt).toBe("Review second.ts with focus on security.\n")
+    })
+  })
+
+  test("preview: cancel aborts", async () => {
+    await withProject({ "review.md": REVIEW_MD }, async (dir) => {
+      const { ui } = fakeUi({
+        select: (title) =>
+          title === "Pick a template"
+            ? "review"
+            : title === "Preview — what next?"
+              ? "cancel"
+              : "bugs",
+        prompt: () => "src/auth.ts",
+      })
+      expect(await runFlow(ui, dir)).toBeUndefined()
+    })
+  })
+
+  test("preview: false sends without asking", async () => {
+    const noPreview = REVIEW_MD.replace(
+      "description: Review code for bugs\n",
+      "description: Review code for bugs\npreview: false\n",
+    )
+    await withProject({ "review.md": noPreview }, async (dir) => {
+      const { ui, events } = fakeUi({
+        select: (title) => (title === "Pick a template" ? "review" : "bugs"),
+        prompt: () => "src/auth.ts",
+      })
+      const result = await runFlow(ui, dir)
+      expect(result?.prompt).toContain("Review src/auth.ts")
+      expect(events.some((e) => e.startsWith("select:Preview"))).toBe(false)
     })
   })
 
@@ -99,8 +154,46 @@ describe("runFlow", () => {
     })
   })
 
-  test("esc at the picker cancels", async () => {
-    await withProject({ "review.md": REVIEW_MD }, async (dir) => {
+const AUDIT_MD = `---
+name: Audit
+preview: false
+fields:
+  - id: scope
+    type: checkboxes
+    options:
+      - { title: Tests, value: tests, default: true }
+      - { title: Docs, value: docs }
+  - id: strict
+    type: checkbox
+    label: Strict mode
+    checked: true
+---
+
+Audit {{ scope | join:", " }} (strict: {{ strict }}).
+`
+
+describe("checkbox fields", () => {
+  test("checkboxes toggle via the Done entry; checkbox maps to boolean", async () => {
+    await withProject({ "audit.md": AUDIT_MD }, async (dir) => {
+      let scopeCalls = 0
+      const { ui } = fakeUi({
+        select: (title) => {
+          if (title === "Pick a template") return "audit"
+          if (title.startsWith("scope")) {
+            // First pick adds "docs" (tests already default-selected), then finish.
+            return scopeCalls++ === 0 ? "docs" : DONE
+          }
+          return "yes" // strict checkbox → true
+        },
+        prompt: () => undefined,
+      })
+      const result = await runFlow(ui, dir)
+      expect(result?.prompt).toBe("Audit tests, docs (strict: yes).\n")
+    })
+  })
+})
+
+  test("esc at the picker cancels", async () => {    await withProject({ "review.md": REVIEW_MD }, async (dir) => {
       const { ui, events } = fakeUi({ select: () => undefined })
       const result = await runFlow(ui, dir)
       expect(result).toBeUndefined()

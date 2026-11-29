@@ -19,7 +19,17 @@ export interface FlowUi {
 }
 
 /** Which field types the native-dialog flow can already handle. */
-export const supportedFieldTypes = new Set(["text", "textarea", "select", "radio"])
+export const supportedFieldTypes = new Set([
+  "text",
+  "textarea",
+  "select",
+  "radio",
+  "checkbox",
+  "checkboxes",
+])
+
+const DONE = "__action-template.done__"
+export { DONE }
 
 function isGlobalTemplate(template: Template, globalDirs: string[]): boolean {
   return globalDirs.some((dir) => template.path.startsWith(dir))
@@ -81,6 +91,53 @@ export async function fillForm(
       continue
     }
 
+    if (field.type === "checkbox") {
+      const checked = field.checked ?? false
+      const selected = await ui.select({
+        title: field.label ?? field.id,
+        current: checked ? "yes" : "no",
+        options: [
+          { title: "Yes", value: "yes" },
+          { title: "No", value: "no" },
+        ],
+      })
+      if (selected === undefined) return undefined
+      values[field.id] = selected === "yes"
+      continue
+    }
+
+    if (field.type === "checkboxes") {
+      // Multi-select via toggle: selecting an option toggles it, selecting
+      // the "Done" entry finishes the field. (Custom JSX multi-select is a
+      // later polish item.)
+      const selectedOptions = new Set(
+        (field.options ?? []).filter((option) => option.default).map((option) => option.value),
+      )
+      for (;;) {
+        const picked = await ui.select({
+          title: `${field.label ?? field.id} (toggle, then pick Done)`,
+          options: [
+            ...(field.options ?? []).map((option) => ({
+              title: `${selectedOptions.has(option.value) ? "[x] " : "[ ] "}${option.title}`,
+              value: option.value,
+            })),
+            { title: "✔ Done", value: DONE },
+          ],
+        })
+        if (picked === undefined) return undefined // Esc = cancel whole flow
+        if (picked === DONE) break
+        if (selectedOptions.has(picked)) {
+          selectedOptions.delete(picked)
+          await ui.done(`Deselected: ${picked}`)
+        } else {
+          selectedOptions.add(picked)
+          await ui.done(`Selected: ${picked}`)
+        }
+      }
+      values[field.id] = [...selectedOptions]
+      continue
+    }
+
     const answer = await ui.prompt({
       title: field.label ?? field.id,
       placeholder: field.placeholder,
@@ -94,18 +151,37 @@ export async function fillForm(
 }
 
 /**
- * Run the whole flow up to rendering. Returns the final prompt text,
- * or undefined when the user cancelled at any step.
+ * Run the whole flow: pick template → fill form → preview loop.
+ * Returns the final prompt text, or undefined when the user cancelled.
+ * The caller is responsible for submitting.
  */
 export async function runFlow(
   ui: FlowUi,
   projectDirectory?: string,
-): Promise<{ template: Template; prompt: string } | undefined> {
+): Promise<{ template: Template; prompt: string; values: FieldValues } | undefined> {
   const template = await pickTemplate(ui, projectDirectory)
   if (!template) return
 
-  const values = await fillForm(ui, template)
-  if (!values) return
+  let values: FieldValues = {}
+  for (;;) {
+    const next = await fillForm(ui, template)
+    if (!next) return undefined // Esc during form = cancel
+    values = next
 
-  return { template, prompt: render(template, values) }
+    const prompt = render(template, values)
+
+    if (template.preview === false) return { template, prompt, values }
+
+    const action = await ui.select({
+      title: "Preview — what next?",
+      options: [
+        { title: "Send this prompt", value: "submit", description: prompt },
+        { title: "Edit answers again", value: "edit" },
+        { title: "Cancel", value: "cancel" },
+      ],
+    })
+    if (action === undefined || action === "cancel") return undefined
+    if (action === "submit") return { template, prompt, values }
+    // "edit" → loop back into the form
+  }
 }
