@@ -128,4 +128,30 @@ body`
     if (result.ok) return
     expect(result.errors.join(" ")).toContain('duplicate id "a"')
   })
+
+  test("rejects unsupported body constructs (would render as raw code)", () => {
+    const source = `---
+name: X
+fields:
+  - id: strict
+    type: checkbox
+---
+{{ strict == "yes" ? "" : "" }}Be direct.`
+    const result = parseTemplate("/t/x.md", source, "x")
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.errors.join(" ")).toContain('unsupported placeholder construct')
+  })
+
+  test("accepts bodies with valid placeholders and filters", () => {
+    const source = `---
+name: X
+fields:
+  - id: a
+    type: text
+---
+{{ a }} {{ a | default:"x" }} {{ a | join:", " }}`
+    const result = parseTemplate("/t/x.md", source, "x")
+    expect(result.ok).toBe(true)
+  })
 })

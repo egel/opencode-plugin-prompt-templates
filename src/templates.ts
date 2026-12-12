@@ -113,6 +113,30 @@ function validateField(field: TemplateField, index: number, errors: string[]) {
   }
 }
 
+/** Matches complete `{{ ... }}` constructs anywhere in a template body. */
+const BODY_CONSTRUCT = /\{\{\s*([^{}\n]*?)\s*\}\}/g
+
+/**
+ * A body construct is substitutable only if it is `{{ id }}` or `{{ id |
+ * filter }}`; anything else (e.g. ternaries) would survive rendering as raw
+ * code, so it is rejected at parse time.
+ */
+function isSubstitutableConstruct(inner: string): boolean {
+  return /^[A-Za-z][A-Za-z0-9_-]*(?:\s*\|.*)?$/.test(inner)
+}
+
+function validateBody(body: string, errors: string[]) {
+  for (const match of body.matchAll(BODY_CONSTRUCT)) {
+    const inner = match[1]
+    if (!isSubstitutableConstruct(inner)) {
+      errors.push(
+        `body: unsupported placeholder construct "{{ ${inner} }}"` +
+          ` (only {{ id }} with optional | default:"..." or | join:", " filters is supported)`,
+      )
+    }
+  }
+}
+
 /** Parse and validate a template source string. Never throws. */
 export function parseTemplate(
   path: string,
@@ -147,6 +171,7 @@ export function parseTemplate(
   }
 
   if (!meta.name) errors.push(`"name" is required in frontmatter`)
+  validateBody(body, errors)
   if (!Array.isArray(meta.fields)) {
     errors.push(`"fields" must be a list in frontmatter`)
   } else {

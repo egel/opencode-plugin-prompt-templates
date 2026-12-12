@@ -128,7 +128,7 @@ fields:
 Review {{ path | default:"the current changes" }} with focus on {{ focus }}.
 Only report {{ severity }} issues or worse.
 Also verify: {{ also | join:", " }}.
-{{ strict == "yes" ? "" : "" }}Be direct in the summary.
+Blunt summary: {{ strict | default:"no" }}.
 
 > {{ notes }}
 ```
