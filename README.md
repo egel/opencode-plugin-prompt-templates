@@ -168,6 +168,53 @@ Ready-to-copy templates live in [`examples/`](examples/):
 - [`plan-feature.md`](examples/plan-feature.md) — draft an implementation plan
 - [`commit-message.md`](examples/commit-message.md) — write a commit message from a diff
 
+## Installing the template-authoring skill (optional)
+
+[`docs/SKILL.md`](docs/SKILL.md) is an OpenCode **skill** that teaches agents
+how to write templates for this plugin. Install it so agents in your sessions
+automatically follow the template rules whenever you ask them to create or fix
+a template.
+
+Copy it into one of the skill directories (create it if missing):
+
+- **Project only:** `.opencode/skill/template-authoring/SKILL.md`
+- **Global (all projects):** `~/.config/opencode/skill/template-authoring/SKILL.md`
+
+For example, to install it globally:
+
+```sh
+mkdir -p ~/.config/opencode/skill/template-authoring
+curl -o ~/.config/opencode/skill/template-authoring/SKILL.md \
+  https://raw.githubusercontent.com/egel/opencode-plugin-prompt-templates/main/docs/SKILL.md
+```
+
+Then restart OpenCode (or run `/reload`). To uninstall, delete the
+`template-authoring` folder.
+
+### Installing for development (symlink)
+
+If you have a local clone of this repository and want the skill to always
+track your working copy, symlink it instead of copying:
+
+```sh
+mkdir -p ~/.config/opencode/skill
+ln -s /path/to/opencode-plugin-prompt-templates/docs \
+  ~/.config/opencode/skill/template-authoring
+```
+
+(For a project-local install, create the symlink inside
+`.opencode/skill/` instead.)
+
+Now edits to `docs/SKILL.md` in your clone are picked up on the next
+`/reload` — no re-copying needed. If you keep the clone elsewhere, just
+replace `/path/to/opencode-plugin-prompt-templates` with your checkout path.
+
+To uninstall, remove the symlink:
+
+```sh
+rm ~/.config/opencode/skill/template-authoring
+```
+
 ## Development
 
 Install from a local checkout (useful while hacking on the plugin itself) by
