@@ -1,5 +1,5 @@
 {
-  "name": "opencode-action-template-plugin",
+  "name": "opencode-plugin-prompt-templates",
   "version": "0.1.0",
   "description": "OpenCode plugin: pick a prompt template, fill in a form, submit a well-prepared prompt",
   "type": "module",

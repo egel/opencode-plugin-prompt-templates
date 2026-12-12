@@ -28,7 +28,7 @@ export const supportedFieldTypes = new Set([
   "checkboxes",
 ])
 
-const DONE = "__action-template.done__"
+const DONE = "__prompt-templates.done__"
 export { DONE }
 
 function isGlobalTemplate(template: Template, globalDirs: string[]): boolean {
@@ -67,7 +67,7 @@ export async function pickTemplate(
         ? [
             {
               title: `Repeat: ${repeatTemplate.name}`,
-              value: "__action-template.repeat__",
+              value: "__prompt-templates.repeat__",
               description: "Reuse your answers from last time",
               category: "Recent",
             },
@@ -86,7 +86,7 @@ export async function pickTemplate(
     ],
   })
   if (selected === undefined) return
-  if (selected === "__action-template.repeat__" && repeatTemplate) return repeatTemplate
+  if (selected === "__prompt-templates.repeat__" && repeatTemplate) return repeatTemplate
   return templates.find((template) => template.id === selected)
 }
 

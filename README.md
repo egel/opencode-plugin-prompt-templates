@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/hero.svg" alt="opencode-action-template-plugin — pick a template, fill a form, send a perfect prompt" width="100%" />
+<img src="docs/hero.svg" alt="opencode-plugin-prompt-templates — pick a template, fill a form, send a perfect prompt" width="100%" />
 
-# opencode-action-template-plugin
+# opencode-plugin-prompt-templates
 
 **Turn `/template` into a tiny form builder for your AI sessions.**
 
@@ -51,7 +51,7 @@ and send a well-prepared prompt into your current session.
 The easiest way is the OpenCode CLI:
 
 ```sh
-opencode plugin add github:egel/opencode-action-template-plugin
+opencode plugin add github:egel/opencode-plugin-prompt-templates
 ```
 
 Or add it to `opencode.json(c)` manually:
@@ -59,7 +59,7 @@ Or add it to `opencode.json(c)` manually:
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["github:egel/opencode-action-template-plugin"],
+  "plugins": ["github:egel/opencode-plugin-prompt-templates"],
 }
 ```
 
@@ -177,7 +177,7 @@ pointing the `plugins` entry at the path:
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
-    { "package": "<my_path_to_repo>/opencode-action-template-plugin" },
+    { "package": "<my_path_to_repo>/opencode-plugin-prompt-templates" },
   ],
 }
 ```

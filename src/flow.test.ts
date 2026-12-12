@@ -210,7 +210,7 @@ Plan the feature {{ name }}.
       const { ui } = fakeUi({
         select: (title) =>
           title === "Pick a template"
-            ? "__action-template.repeat__"
+            ? "__prompt-templates.repeat__"
             : title === "Preview — what next?"
               ? "submit"
               : undefined,

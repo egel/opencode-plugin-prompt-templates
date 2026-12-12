@@ -106,7 +106,7 @@ async function sendTemplatePrompt(
 }
 
 export default Plugin.define({
-  id: "egel.action-template.tui",
+  id: "egel.prompt-templates.tui",
   setup(context) {
     // Durable recents: template ids, most-recent-first, capped.
     const [recents, updateRecents] = context.storage.store<{ ids: string[] }>("recents", {
@@ -123,7 +123,7 @@ export default Plugin.define({
       mode: "global",
       commands: [
         {
-          id: "egel.action-template.pick",
+          id: "egel.prompt-templates.pick",
           title: "Pick template",
           group: "Templates",
           palette: true,
@@ -185,7 +185,7 @@ export default Plugin.define({
               // Never fail silently: show and log everything.
               const message =
                 error instanceof Error ? error.stack ?? error.message : String(error)
-              console.error("[action-template] command failed:", message)
+              console.error("[prompt-templates] command failed:", message)
               await ui.error(`Template flow failed:\n${message}`)
             }
           },
