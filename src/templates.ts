@@ -135,6 +135,16 @@ function validateBody(body: string, errors: string[]) {
       )
     }
   }
+  // Constructs the scanner above cannot match (braces inside a filter
+  // argument, or a construct spanning lines) would survive rendering as raw
+  // code, so flag any leftover `{{` / `}}` as unbalanced/unsupported.
+  const leftover = body.replace(BODY_CONSTRUCT, "").match(/\{\{|\}\}/)
+  if (leftover) {
+    errors.push(
+      "body: unbalanced or unsupported \"{{\"/\"}}\" braces" +
+        ' (placeholders must be {{ id }} with optional | default:"..." or | join:", " filters on a single line)',
+    )
+  }
 }
 
 /** Parse and validate a template source string. Never throws. */

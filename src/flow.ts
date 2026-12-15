@@ -45,7 +45,9 @@ export async function pickTemplate(
 
   for (const bad of invalid) {
     if (!bad.ok) {
-      await ui.error(`Template ${bad.path.split("/").pop()} is invalid:\n${bad.errors.join("\n")}`)
+      await ui.error(
+        `Template ${bad.path} is invalid:\n${bad.errors.join("\n")}`,
+      )
     }
   }
   if (templates.length === 0) {

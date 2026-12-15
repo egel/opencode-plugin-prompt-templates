@@ -143,6 +143,34 @@ fields:
     expect(result.errors.join(" ")).toContain('unsupported placeholder construct')
   })
 
+  test("rejects constructs the scanner cannot match (braces inside filter arg)", () => {
+    const source = `---
+name: X
+fields:
+  - id: a
+    type: text
+---
+{{ a | default:"{x}" }}`
+    const result = parseTemplate("/t/x.md", source, "x")
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.errors.join(" ")).toContain('unbalanced or unsupported')
+  })
+
+  test("rejects unbalanced braces (unterminated placeholder)", () => {
+    const source = `---
+name: X
+fields:
+  - id: a
+    type: text
+---
+Hello {{ a`
+    const result = parseTemplate("/t/x.md", source, "x")
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.errors.join(" ")).toContain('unbalanced or unsupported')
+  })
+
   test("accepts bodies with valid placeholders and filters", () => {
     const source = `---
 name: X
